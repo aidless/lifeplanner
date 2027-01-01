@@ -109,7 +109,7 @@ python3 -m lifeplan calibrate
 python3 -m lifeplan observe --metric 1 --value 12 --evidence "https://github.com/aidless/tmaudit"
 python3 -m lifeplan predict --goal 1 --p 0.7 --horizon 2026-11-15 --statement "两周内拿到面试"
 python3 -m lifeplan due          # 列出到期未结算的预测
-python3 -m lifeplan resolve 12 --hit 0
+python3 -m lifeplan resolve 11 --hit 0    # 编号以 predict 输出为准（全新种子数据下新预测为 11）
 
 # 4. 产出
 python3 -m lifeplan report --out report.md
