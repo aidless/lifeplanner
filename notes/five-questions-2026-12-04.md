@@ -14,7 +14,7 @@ verifier（本轮实跑，每行数字附命令或路径为 source）：
 - 规模压力基线：临时库 `/tmp/lp-scale` 注入 200 goals / 1000 metrics / 50000 observations（`nice -n 10 timeout 180 python3 /tmp/lp_scale2.py` → `INSERT 200 goals 1000 metrics obs=50000 in 0.3s`，`total obs: 50025`）；`lifeplan report` → `wall=0.87 maxrss=56916 KB`，`dashboard` → `wall=0.50`，`score` → `wall=0.51`（命令输出）。
 - 热点：`nice -n 10 timeout 120 python3 -m cProfile -s cumulative -m lifeplan report --out /tmp/lp-profile.md` → `829705 function calls … in 4.147 seconds`，`metrics.py:338(build_snapshot)` **被调用 2 次**、累计 `3.718 s`，`metrics.py:246(_parse_date)` `110100` 次调用、累计 `0.966 s`，`audit.py:203(audit_value_confidence_gap)` 内部再调一次 `build_snapshot`（`lifeplan/audit.py:210-212`），`report.py:151` 与 `report.py:270`→`audit.py:212` 各一次（cProfile 输出 + 源码）。
 - 稳态测试库 `/tmp/lp-scale` 的 `lifeplan.db` 体积 102 KB 量级不重要，但 50k 观测下 `maxrss=56916 KB`（命令输出）说明**全量观测一次性进内存**（`lifeplan/metrics.py:355`）。
-- 磁盘：`df -h /home/liuzewen` → `613G 585G Used 22G Avail 97%`（命令输出）。
+- 磁盘：`df -h ~` → `613G 585G Used 22G Avail 97%`（命令输出）。
 
 ---
 
@@ -64,7 +64,7 @@ A exists(/tmp/lp-jail-proof): True
 B cp /etc/hostname -> outside: done tier= 1
 B content: liuzewen-Nitro-AN515-45
 ```
-（`/tmp/lp_probe3b.py` 用 `terminal.run(["mkdir","-p","/tmp/lp-jail-proof"], cwd="/home/liuzewen")`，返回 `done`、tier 1、文件真的落盘；探针产物只用 `/tmp` 且已 `rm -rf` 清理。）
+（`/tmp/lp_probe3b.py` 用 `terminal.run(["mkdir","-p","/tmp/lp-jail-proof"], cwd="~")`，返回 `done`、tier 1、文件真的落盘；探针产物只用 `/tmp` 且已 `rm -rf` 清理。）
 同类变体一并实测（`/tmp/lp_probe4.py` 输出）：
 ```
 tar -xf          tier=1 allowed=True confirm=False
@@ -81,7 +81,7 @@ ln -s            tier=1 allowed=True confirm=False
 cd lifeplanner && nice -n 10 timeout 60 python3 /tmp/lp_probe7.py
 find -fprint -> done tier= 0 | wrote: True
 ```
-（`terminal.run(["find",".","-maxdepth","1","-fprint","/tmp/lp-fprint-out"], cwd="/home/liuzewen")`，tier 0 = 只读、自动放行、无确认，文件确实生成；产物已 `rm -f`。）
+（`terminal.run(["find",".","-maxdepth","1","-fprint","/tmp/lp-fprint-out"], cwd="~")`，tier 0 = 只读、自动放行、无确认，文件确实生成；产物已 `rm -f`。）
 修法：`DESTRUCTIVE_FLAGS["find"]` 补 `-fprint/-fprint0/-fls`，或对 `find` 一律降为 tier 2（只读搜索在 20000 字符输出上限下无收益）。验证：`find . -fprint /tmp/x` 必须 `requires_confirm=True`。
 
 ### 3.3 `inf` 观测值穿过 CLI/DB/报告，导出的 JSON 不是标准 JSON（输入域）— 真漏洞
