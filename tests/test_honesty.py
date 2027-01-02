@@ -58,22 +58,23 @@ class TestHonestyDrift(unittest.TestCase):
             stray = re.findall(r"\d+\s*[个项]\s*测试", text)
             self.assertEqual(stray, [], f"{path.name} 仍手写测试条数：{stray}")
 
-    def test_ci_python_matches_marker_and_is_single_matrix(self):
-        match = re.search(r"honesty:python=([0-9.,]+)", README)
-        self.assertIsNotNone(match, "README 缺少 honesty:python")
-        expected = match.group(1).split(",")
-        names = sorted(p.name for p in WORKFLOWS.glob("*.yml"))
-        self.assertEqual(names, ["ci.yml", "pages.yml"])
-        ci = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
-        block = re.search(r"python-version:\s*\[([^\]]+)\]", ci)
-        self.assertIsNotNone(block)
-        got = re.findall(r"\d+\.\d+", block.group(1))
-        self.assertEqual(got, expected)
-        self.assertIn("python -m unittest discover -s tests", ci)
+    def test_ci_python_matches_documented_matrices(self):
+        tested = set()
+        for workflow, marker in (("ci.yml", "python"), ("checks.yml", "checks")):
+            with self.subTest(workflow=workflow):
+                match = re.search(rf"honesty:{marker}=([0-9.,]+)", README)
+                self.assertIsNotNone(match)
+                text = (WORKFLOWS / workflow).read_text(encoding="utf-8")
+                block = re.search(r"python-version:\s*\[([^\]]+)\]", text)
+                self.assertIsNotNone(block)
+                versions = re.findall(r"\d+\.\d+", block.group(1))
+                self.assertEqual(versions, match.group(1).split(","))
+                self.assertIn("python -m unittest discover -s tests", text)
+                tested.update(versions)
         pages = (WORKFLOWS / "pages.yml").read_text(encoding="utf-8")
-        page_py = re.search(r'python-version:\s*"(\d+\.\d+)"', pages)
+        page_py = re.search(r'''python-version:\s*['"](\d+\.\d+)['"]''', pages)
         self.assertIsNotNone(page_py)
-        self.assertIn(page_py.group(1), expected)
+        self.assertIn(page_py.group(1), tested)
         self.assertIn("make test", pages)
 
     def test_no_absolute_author_paths(self):

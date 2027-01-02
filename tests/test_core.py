@@ -8,8 +8,6 @@
 
 from __future__ import annotations
 
-import os
-import tempfile
 import unittest
 
 from lifeplan.calibration import MIN_N_FOR_CLAIM, Prediction, compute_calibration
